@@ -38,7 +38,7 @@ const GAIN: Record<SfxName, number> = {
   walk: 1,
 };
 
-/** The background music's gain. render.ogg is mastered loud (-16 LUFS); 0.063 (-24 dB) puts it near -40 LUFS. */
+/** The background music's gain. bgm.ogg is mastered loud (-16 LUFS); 0.063 (-24 dB) puts it near -40 LUFS. */
 const MUSIC_GAIN = 0.063;
 /** Seconds the music takes to fade in when it first starts; it never fades again (not between levels or screens). */
 const MUSIC_FADE = 1.5;
@@ -103,7 +103,7 @@ export class Sfx {
 
   /** Loop the music at `url` for as long as the page is open. It is scheduled at once, so it starts (fading in) when
    *  the context first runs; one that fails to load stays silent. */
-  async music(url = './render.ogg'): Promise<void> {
+  async music(url = './bgm.ogg'): Promise<void> {
     try {
       const res = await fetch(url);
       const buffer = await this.ctx.decodeAudioData(await res.arrayBuffer());

@@ -37,9 +37,8 @@ const GAIN: Record<SfxName, number> = {
   walk: 1,
 };
 
-/** The background music's gain. render.ogg is mastered loud (-16 LUFS), louder than every cry; 0.11 (-19 dB) puts
- *  it near -35 LUFS, well under the cries and clangs (-23 to -30 LUFS) so they stay on top. */
-const MUSIC_GAIN = 0.11;
+/** The background music's gain. render.ogg is mastered loud (-16 LUFS); 0.063 (-24 dB) puts it near -40 LUFS. */
+const MUSIC_GAIN = 0.063;
 /** Seconds the music takes to fade in when it first starts; it never fades again (not between levels or screens). */
 const MUSIC_FADE = 1.5;
 

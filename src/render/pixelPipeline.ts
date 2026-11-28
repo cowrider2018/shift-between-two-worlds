@@ -31,6 +31,21 @@ export const LUMA_LEVELS = 8;
 /** How far the brightness steps are dithered: 0 rounds to the nearest step, 1 spreads each step over an ordered
  *  4×4 pattern of art pixels, so a gradient reads as dots between two steps instead of a hard band. */
 export const DITHER = 0.5;
+/** The screen's CRT glass. Its outline: each side one wide, shallow arc crowned at the middle of the side, the four
+ *  arcs blended into each other rather than cut off by a corner radius. The picture darkens a little just inside the outline, then falls off to
+ *  black outside it, softly, along the distance to the outline: each shade outwards is the outline grown by that
+ *  distance, whose sides are arcs of larger circles, so the fall-off flattens towards the window edge. Lengths are
+ *  fractions of the window's half-height (the shape is read off a photo of an old CRT):
+ *  CRT_INSET — how far the outline's crowns sit in from the window edge; the fall-off fits in it at mid-side;
+ *  CRT_BOW — how far an arc has fallen back by the end of its side, per unit of that side's half-length (the
+ *  curvature: 0 is a straight side);
+ *  CRT_SOFT — how softly the four arcs blend into each other: 0 meets them in sharp corners, higher rounds the
+ *  whole outline more (most at the corners, fading out towards mid-side);
+ *  CRT_EDGE — width and depth of the darkening just inside the outline. */
+const CRT_INSET = 0.07;
+const CRT_BOW = 0.12;
+const CRT_SOFT = 0.15;
+const CRT_EDGE = { width: 0.12, depth: 0.35 };
 
 export class PixelPipeline {
   readonly renderer: WebGLRenderer;
@@ -147,6 +162,17 @@ export class PixelPipeline {
           vec2 out2 = vec2(dr - dl, du - dd);
           return dot(out2, sunDir) / max(length(out2), 1e-5) > ${RIM_FACING.toFixed(2)};
         }
+        /** Signed distance (negative inside) from a = |screen pixel - centre| to a CRT outline: crowns at hs, each side
+         *  an arc of a circle whose sagitta over the side's half-length l is bow * l. The side and top arcs are joined
+         *  by a soft maximum (log-sum-exp, softness k): it equals the nearer arc far from the corner and pulls in by
+         *  up to k·ln 2 where both are equally near, so the corner bends smoothly with no seam of its own. */
+        float crtOutline(vec2 a, vec2 hs, float bow, float k) {
+          vec2 sag = hs.yx * bow;
+          vec2 rad = (hs.yx * hs.yx + sag * sag) / (2.0 * sag);
+          vec2 e = vec2(length(a - vec2(hs.x - rad.x, 0.0)) - rad.x, length(a - vec2(0.0, hs.y - rad.y)) - rad.y);
+          float m = max(e.x, e.y);
+          return k > 0.0 ? m + k * log(exp((e.x - m) / k) + exp((e.y - m) / k)) : m;
+        }
         /** Gamma-correct a low-res colour and quantise its brightness (see main). */
         vec3 quantise(vec3 c, float threshold) {
           c = pow(max(c, 0.0), vec3(1.0 / 2.2));
@@ -217,6 +243,18 @@ export class PixelPipeline {
           float vig = smoothstep(0.25, 0.75, length(q * vec2(1.3, 1.0)));
           c = mix(c, vec3(0.85, 0.08, 0.1), vig * danger * 0.75);
           c = mix(c, vec3(1.0), flash);
+          // the screen's dark rim, shaped like the glass of an old CRT: each side one shallow arc of a large circle,
+          // crowned at the middle of the side, blending softly into its neighbours (see CRT_*). Measured
+          // in screen pixels so both directions bend alike. Shaded in art pixels like the rest of the frame: the
+          // shape is read at the art pixel's centre, and its darkness becomes the share of pixels in the ordered
+          // 4x4 pattern that go black, so a shade reads as a density of black dots
+          float unit = screenSize.y * 0.5;
+          vec2 artCentre = (px - rtSize * 0.5 - sub) * scale;
+          float sd = crtOutline(abs(artCentre), screenSize * 0.5 - unit * ${CRT_INSET.toFixed(3)},
+            ${CRT_BOW.toFixed(3)}, unit * ${CRT_SOFT.toFixed(3)});
+          float edge = smoothstep(-unit * ${CRT_EDGE.width.toFixed(3)}, 0.0, sd) * ${CRT_EDGE.depth.toFixed(2)};
+          float outside = smoothstep(0.0, unit * ${CRT_INSET.toFixed(3)}, sd);
+          if (Bayer4(px) < 1.0 - (1.0 - edge) * (1.0 - outside)) c = vec3(0.0);
           gl_FragColor = vec4(c, 1.0);
         }
       `,

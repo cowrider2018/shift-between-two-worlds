@@ -2,8 +2,7 @@
  * The backdrop: what shows wherever no geometry covers the frame (e.g. down past the near wall when the camera
  * hole cuts it away). It is the other dimension's reflection: the other level mirrored about the floor plane,
  * hanging upside down directly beneath this one in world space (the view renders it from its own camera into
- * `mirror`, see GameView.renderMirror), laid faintly over the theme background with a gentle ripple, and darkened
- * into the corners. The deeper below the floor, the fainter it is, until it is gone: the outer rock hanging down
+ * `mirror`, see GameView.renderMirror), laid faintly over the theme background with a gentle ripple. The deeper below the floor, the fainter it is, until it is gone: the outer rock hanging down
  * thins away before it leaves the view. Drawn first each frame on a full-screen quad.
  */
 import {
@@ -51,16 +50,6 @@ export class Backdrop {
         uniform vec2 rtSize;
         uniform vec3 bg;
         uniform float mirrorOpacity, time, fadeDepth;
-        // the dark rim: superellipse exponent (2 = ellipse, higher = squarer), and where it starts and ends in that
-        // norm (1 = the middle of each frame edge; the corners lie at 2^(1/N))
-        const float VIG_N = 5.0, VIG_IN = 0.95, VIG_OUT = 1.12;
-        // 4x4 Bayer threshold in (0, 1)
-        float bayer4(vec2 p) {
-          vec2 q = mod(p, 4.0);
-          int i = int(q.x) + int(q.y) * 4;
-          float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-          return (m[i] + 0.5) / 16.0;
-        }
         void main() {
           vec2 px = floor(gl_FragCoord.xy);
           vec2 uv = (px + 0.5) / rtSize;
@@ -72,16 +61,7 @@ export class Backdrop {
           vec4 p = projInv * vec4(muv * 2.0 - 1.0, texture2D(tMirrorDepth, muv).r * 2.0 - 1.0, 1.0);
           float y = (camWorld * vec4(p.xyz / p.w, 1.0)).y;
           float fade = 1.0 - smoothstep(0.0, fadeDepth, -y);
-          vec3 col = mix(bg, m.rgb, m.a * mirrorOpacity * fade);
-          // darken into the corners. The post pass quantises luminance, which would snap a smooth falloff into
-          // one hard ring in the dark range; instead each pixel is either pure black or not, by a 4x4 ordered
-          // dither whose density grows outwards. The rim is a superellipse fitted to the frame, like the glass of an
-          // old CRT: it hugs the edges and rounds only the corners, where it closes in to black
-          vec2 a = abs(uv * 2.0 - 1.0);
-          float r = pow(pow(a.x, VIG_N) + pow(a.y, VIG_N), 1.0 / VIG_N);
-          float vig = smoothstep(VIG_IN, VIG_OUT, r);
-          col = mix(col, vec3(0.0), step(bayer4(px), vig));
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(mix(bg, m.rgb, m.a * mirrorOpacity * fade), 1.0);
         }
       `,
     });

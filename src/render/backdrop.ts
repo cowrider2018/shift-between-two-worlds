@@ -51,6 +51,9 @@ export class Backdrop {
         uniform vec2 rtSize;
         uniform vec3 bg;
         uniform float mirrorOpacity, time, fadeDepth;
+        // the dark rim: superellipse exponent (2 = ellipse, higher = squarer), and where it starts and ends in that
+        // norm (1 = the middle of each frame edge; the corners lie at 2^(1/N))
+        const float VIG_N = 5.0, VIG_IN = 0.95, VIG_OUT = 1.12;
         // 4x4 Bayer threshold in (0, 1)
         float bayer4(vec2 p) {
           vec2 q = mod(p, 4.0);
@@ -72,9 +75,11 @@ export class Backdrop {
           vec3 col = mix(bg, m.rgb, m.a * mirrorOpacity * fade);
           // darken into the corners. The post pass quantises luminance, which would snap a smooth falloff into
           // one hard ring in the dark range; instead each pixel is either pure black or not, by a 4x4 ordered
-          // dither whose density grows outwards
-          vec2 c = (uv - 0.5) * vec2(rtSize.x / rtSize.y, 1.0);
-          float vig = smoothstep(0.75, 1.1, length(c));
+          // dither whose density grows outwards. The rim is a superellipse fitted to the frame, like the glass of an
+          // old CRT: it hugs the edges and rounds only the corners, where it closes in to black
+          vec2 a = abs(uv * 2.0 - 1.0);
+          float r = pow(pow(a.x, VIG_N) + pow(a.y, VIG_N), 1.0 / VIG_N);
+          float vig = smoothstep(VIG_IN, VIG_OUT, r);
           col = mix(col, vec3(0.0), step(bayer4(px), vig));
           gl_FragColor = vec4(col, 1.0);
         }

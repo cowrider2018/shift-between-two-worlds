@@ -246,6 +246,7 @@ window.addEventListener('resize', () => view.resize());
 async function boot(): Promise<void> {
   if (levels.length === 0) return;
   await Promise.all([loadModels(), sfx.load()]);
+  void sfx.music();
   if (!playtest) showBriefing();
   start(levelIndex);
   last = performance.now();

@@ -37,6 +37,12 @@ const GAIN: Record<SfxName, number> = {
   walk: 1,
 };
 
+/** The background music's gain. render.ogg is mastered loud (mean -17.3 dB, peak -1.9 dB), louder than every cry;
+ *  0.2 (-14 dB) puts its mean near -31 dB, under the cries and clangs (-22 to -30 dB) so they stay on top. */
+const MUSIC_GAIN = 0.2;
+/** Seconds the music takes to fade in when it first starts. */
+const MUSIC_FADE = 1.5;
+
 /** Seconds the walk loop takes to fade in or out: short enough to act as a switch, long enough not to click. */
 const WALK_FADE = 0.02;
 /** A sound starts where it first rises above this share of its loudest sample, less ONSET_LEAD seconds: the
@@ -93,6 +99,38 @@ export class Sfx {
         }
       }),
     );
+  }
+
+  /** Loop the music at `url` for as long as the page is open. It is scheduled at once, so it starts (fading in) when
+   *  the context first runs; one that fails to load stays silent. */
+  async music(url = './render.ogg'): Promise<void> {
+    try {
+      const res = await fetch(url);
+      const buffer = await this.ctx.decodeAudioData(await res.arrayBuffer());
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const gain = this.ctx.createGain();
+      src.connect(gain).connect(this.ctx.destination);
+      const g = gain.gain;
+      const start = () => {
+        const now = this.ctx.currentTime;
+        g.setValueAtTime(0, now);
+        g.linearRampToValueAtTime(MUSIC_GAIN, now + MUSIC_FADE);
+        src.start(now);
+      };
+      if (this.ctx.state === 'running') start();
+      else {
+        const onRun = () => {
+          if (this.ctx.state !== 'running') return;
+          this.ctx.removeEventListener('statechange', onRun);
+          start();
+        };
+        this.ctx.addEventListener('statechange', onRun);
+      }
+    } catch (e) {
+      console.warn('music did not load', e);
+    }
   }
 
   /** Play `name` once, `delay` seconds from now, cut off `until` seconds from now if given. Delayed sounds can be

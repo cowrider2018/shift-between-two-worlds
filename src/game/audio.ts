@@ -2,19 +2,20 @@
  * Sound effects (public/sfx/), played through one Web Audio context. The browser keeps the context suspended until
  * the first key or mouse press, so it is resumed on each press until it runs; sounds asked for before then are dropped.
  *
- * walk.wav is a seamless loop (six evenly loud steps); it is WAV because AAC decoding pads the start with silence,
- * which would leave a gap at every turn of the loop.
+ * walk.wav is a seamless loop (six evenly loud steps). Every sound is WAV: AAC decoding pads the start with silence,
+ * which would leave a gap at every turn of the loop, and browsers built without AAC (VS Code's, Chromium's own) fail
+ * to decode .m4a at all.
  */
 const FILES = {
-  ambush1: 'ambush1.m4a',
-  ambush2: 'ambush2.m4a',
-  wailing: 'wailing.m4a',
-  break: 'break.m4a',
-  wailing2: 'wailing2.m4a',
-  spotted: 'spotted.m4a',
-  door: 'door.m4a',
-  lever: 'lever.m4a',
-  squat: 'squat.m4a',
+  ambush1: 'ambush1.wav',
+  ambush2: 'ambush2.wav',
+  wailing: 'wailing.wav',
+  break: 'break.wav',
+  wailing2: 'wailing2.wav',
+  spotted: 'spotted.wav',
+  door: 'door.wav',
+  lever: 'lever.wav',
+  squat: 'squat.wav',
   walk: 'walk.wav',
 } as const;
 

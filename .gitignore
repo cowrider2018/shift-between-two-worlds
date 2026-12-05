@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.log
+# models, sound, music and font are not part of this repository; put them here to run the game with them
+public/
